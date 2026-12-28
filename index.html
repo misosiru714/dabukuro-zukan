@@ -256,10 +256,14 @@
   .book-grid { display: grid; grid-template-columns: repeat(auto-fill, var(--book-w, 330px)); gap: 28px 18px; overflow-x: auto; }
   .book-size { display: flex; align-items: center; gap: 8px; font-size: 13px; white-space: nowrap; flex-wrap: nowrap; }
   .book-size[hidden] { display: none; }
-  .book-card { display: grid; container-type: inline-size; background: #fff; color: #111; cursor: pointer; min-width: 0;
+  .book-card { display: grid; grid-template-columns: minmax(0, 1fr); container-type: inline-size; background: #fff; color: #111; cursor: pointer; min-width: 0;
     font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "BIZ UDPGothic", "Yu Gothic", Meiryo, sans-serif; }
+  .book-card rt, .card-name rt, .list-name rt { font-size: .38em; }
+  .book-heading { position: relative; }
+  .book-heading .book-name { min-width: 0; white-space: nowrap; font-size: calc(8.4cqw * var(--name-fit, 1)); }
+  .book-heading .star-btn { position: absolute; top: 4.6cqw; right: -4.5cqw; width: 4.8cqw; padding: 0; font-size: 4.8cqw; line-height: 1; text-align: center; }
   .bk { position: relative; min-height: 144.6cqw; padding: 0 7cqw 9cqw 7.4cqw; box-sizing: border-box; }
-  .bk > i { position: absolute; background: #111; pointer-events: none; }
+  .bk > i { position: absolute; background: #111; -webkit-print-color-adjust: exact; print-color-adjust: exact; pointer-events: none; }
   .bk .l  { left: .95cqw; top: 0; bottom: 0; width: .75cqw; }          /* 左の太線 */
   .bk .t  { top: .84cqw; left: 0; right: 0; height: .75cqw; }          /* 上の太線 */
   .bk .r  { right: .6cqw; top: 0; bottom: 3cqw; width: max(1px, .24cqw); }
@@ -273,7 +277,7 @@
   .book-meta { display: grid; grid-template-columns: 42.2cqw 1fr; margin-top: 4.2cqw; font-size: 4.5cqw; line-height: 1.75; }
   .book-meta strong, .book-effect strong { font-weight: 800; font-feature-settings: "palt"; }
   .book-meta .wide { grid-column: 1 / -1; }
-  .book-effect { font-size: 4.5cqw; line-height: 1.75; white-space: pre-wrap; text-align: justify; line-break: strict; }
+  .book-effect { font-size: calc(4.5cqw * var(--fit, 1)); line-height: 1.75; white-space: pre-wrap; text-align: justify; line-break: strict; }
   .book-card.favorited { background: #fffdf4; }
   .print-pages { display: block; }
   .print-page { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 0; }
@@ -596,6 +600,28 @@
     pointer-events: none;
   }
   .toast.show { opacity: 1; transform: translateY(0); }
+
+  /* ===== 見た目の整え（画面表示のみ・印刷には影響なし） ===== */
+  @media screen {
+    .header-inner { flex-wrap: wrap; gap: 8px; height: auto; min-height: 56px; padding-top: 8px; padding-bottom: 8px; box-sizing: border-box; }
+    .header-search { min-width: 220px; }
+    .header-inner .btn, .toolbar .btn, .toolbar .sort-select, .view-toggle { height: 34px; box-sizing: border-box; white-space: nowrap; }
+    .header-inner .btn, .toolbar .btn { display: inline-flex; align-items: center; border-width: 1px; border-radius: 8px; }
+    .toolbar { top: var(--header-h, 58px); gap: 10px; border-bottom: 1px solid var(--border); margin-bottom: 18px; }
+    .toolbar .result-count { margin-right: auto; }
+    .toolbar .sort-select, .view-toggle { border-radius: 8px; }
+    .view-toggle { display: flex; align-items: stretch; }
+    #filterPanel.sidebar { top: calc(var(--header-h, 58px) + 62px); max-height: calc(100vh - var(--header-h, 58px) - 78px); }
+    #effectList.book-grid { justify-content: safe center; }
+    @media (max-width: 700px) {
+      header { padding: 0 12px; }
+      .logo { margin-right: auto; }
+      .header-search { order: 1; flex: 1 0 100%; }
+      .header-inner .btn { order: 2; flex: 1 0 auto; justify-content: center; padding: 0 8px; font-size: 12px; }
+      header, .toolbar { position: static; }
+      #filterPanel.sidebar { top: 12px; max-height: calc(100vh - 24px); }
+    }
+  }
 </style>
 </head>
 <body>
@@ -610,7 +636,8 @@
     </div>
     <button class="btn btn-ghost" id="favOnlyBtn">★ お気に入りのみ</button>
     <button class="btn btn-ghost" id="exportBtn">JSON保存</button>
-    <button class="btn btn-ghost" id="importBtn">JSON読み込み</button>
+    <button class="btn btn-ghost" id="importBtn">JSON置き換え</button>
+    <button class="btn btn-ghost" id="appendBtn">JSON追加</button>
     <input id="importFile" type="file" accept=".json,application/json" hidden>
     <button class="btn btn-ghost" id="printBtn">印刷</button>
     <button class="btn btn-primary" id="addBtn">＋ 追加</button>
@@ -642,7 +669,7 @@
       <button class="btn btn-ghost" id="filterPanelBtn" aria-expanded="true">☰ フィルター</button>
       <select class="sort-select" id="sortSelect">
         <option value="name">名前順</option>
-        <option value="syndrome">シンドローム順</option>
+        <option value="syndrome">ルルブ順（シンドローム別）</option>
         <option value="timing">タイミング順</option>
         <option value="lv">最大LV順</option>
       </select>
@@ -678,10 +705,11 @@
         <button type="button" class="view-btn" data-version="EA">EA</button>
         <button type="button" class="view-btn" data-version="EAC">EAC</button>
       </div>
+      <div id="copyVersionBar" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:14px;font-size:13px"></div>
       <div class="form-grid">
         <div class="form-field full">
           <label class="form-label">名称 *</label>
-          <input class="form-input" id="f_name" placeholder="エフェクト名">
+          <input class="form-input" id="f_name" placeholder="例: |光《ひかり》の|舞踏《ぶとう》">
         </div>
         <div class="form-field">
           <label class="form-label">種別</label>
@@ -746,13 +774,16 @@
         </div>
         <div class="form-field">
           <label class="form-label">制限</label>
-          <input class="form-input" id="f_restriction" placeholder="例: —">
+          <input class="form-input" id="f_restriction" list="restrictionSuggestions" placeholder="候補から選択、または入力">
+          <datalist id="restrictionSuggestions">
+            <option value="—"></option><option value="ピュア"></option><option value="80%"></option><option value="100%"></option><option value="120%"></option><option value="120%、過負荷"></option><option value="Dロイス"></option><option value="リミット"></option><option value="RB"></option><option value="従者専用"></option>
+          </datalist>
         </div>
         <div class="form-field">
           <label class="form-label">シンドローム</label>
           <input class="form-input" id="f_syndrome" list="syndromeSuggestions" placeholder="候補から選択、または入力">
           <datalist id="syndromeSuggestions">
-            <option value="エンジェルハイロウ"></option><option value="バロール"></option><option value="ブラックドッグ"></option>
+            <option value="エンジェルハィロゥ"></option><option value="バロール"></option><option value="ブラックドッグ"></option>
             <option value="ブラム＝ストーカー"></option><option value="キュマイラ"></option><option value="エグザイル"></option>
             <option value="ハヌマーン"></option><option value="モルフェウス"></option><option value="ノイマン"></option>
             <option value="オルクス"></option><option value="サラマンダー"></option><option value="ソラリス"></option>
@@ -906,7 +937,7 @@ const VIEW_PREFS_KEY = 'dx3_effects_view_settings';
 function saveViewPrefs() {
   try {
     localStorage.setItem(VIEW_PREFS_KEY, JSON.stringify({
-      viewMode, selectedVersion, currentSort, filterSyndrome, filterTiming, filterRestriction, favOnly, hiddenBooks, hiddenSyndromes,
+      viewMode, selectedVersion, currentSort, filterSyndrome, filterTiming, filterRestriction, filterBook, favOnly, hiddenBooks, hiddenSyndromes,
       search: document.getElementById('searchInput').value,
       bookWidth: Number(document.getElementById('bookWidth').value)
     }));
@@ -920,8 +951,10 @@ function restoreViewPrefs() {
     if (['base', 'EA', 'EAC'].includes(prefs.selectedVersion)) selectedVersion = prefs.selectedVersion;
     if (['name', 'syndrome', 'timing', 'lv'].includes(prefs.currentSort)) currentSort = prefs.currentSort;
     filterSyndrome = Array.isArray(prefs.filterSyndrome) ? prefs.filterSyndrome : (prefs.filterSyndrome ? [prefs.filterSyndrome] : []);
+    filterSyndrome = filterSyndrome.map(fixSyndrome);
     filterTiming = Array.isArray(prefs.filterTiming) ? prefs.filterTiming : (prefs.filterTiming ? [prefs.filterTiming] : []);
     filterRestriction = Array.isArray(prefs.filterRestriction) ? prefs.filterRestriction : (prefs.filterRestriction ? [prefs.filterRestriction] : []);
+    filterBook = Array.isArray(prefs.filterBook) ? prefs.filterBook : [];
     favOnly = Boolean(prefs.favOnly);
     hiddenBooks = Array.isArray(prefs.hiddenBooks) ? prefs.hiddenBooks : [];
     hiddenSyndromes = Array.isArray(prefs.hiddenSyndromes) ? prefs.hiddenSyndromes : [];
@@ -940,17 +973,43 @@ function restoreViewPrefs() {
   } catch (e) {}
 }
 
+// ===== ESCAPE =====
+// 入力や読み込んだ文字は、HTMLではなく「ただの文字」として表示する
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+// |親文字《よみ》 をルビにする（《エフェクト名》だけの表記はそのまま）
+const RUBY_RE = /[|｜]([^|｜《》\n]+)《([^《》\n]+)》/g;
+const rich = value => esc(value).replace(RUBY_RE, '<ruby>$1<rt>$2</rt></ruby>');
+const plain = value => String(value || '').replace(RUBY_RE, '$1');     // ルビを除いた本文
+const reading = value => String(value || '').replace(RUBY_RE, '$2');   // 並び替え用のよみ
+
+// ===== ルルブ順 =====
+function restrictionRank(e) {
+  if ((e.type || '').includes('イージー')) return 8;
+  const r = String(e.restriction || '').normalize('NFKC').trim();
+  if (!r || /^[-−–—―ー]$/.test(r)) return 0;
+  const i = ['80%', '100%', '120%', '200%', 'ピュア', 'リミット'].findIndex(k => r.includes(k.replace('%', '')));
+  return i === -1 ? 7 : i + 1; // 一覧にない制限はリミットの後ろ
+}
+const orderIndex = (order, v) => { const i = order.indexOf(v); return i === -1 ? 999 : i; };
+const byReading = (a, b) => reading(a.name).localeCompare(reading(b.name), 'ja');
+const byRulebook = (a, b) => restrictionRank(a) - restrictionRank(b) || byReading(a, b);
+const bySyndrome = (a, b) => orderIndex(SYNDROME_ORDER, a.syndrome) - orderIndex(SYNDROME_ORDER, b.syndrome)
+  || (a.syndrome || '').localeCompare(b.syndrome || '', 'ja');
+
+function escapeEffect(effect) {
+  const safe = { ...effect };
+  ['name', ...VERSION_FIELDS].forEach(field => { if (safe[field]) safe[field] = rich(safe[field]); });
+  return safe;
+}
+
 // ===== RENDER =====
 function getFiltered() {
   let list = effects.map(e => ({ ...getVariantData(e, selectedVersion), id: e.id, name: e.name, favorite: e.favorite }));
   const q = document.getElementById('searchInput').value.trim().toLowerCase();
-  if (q) list = list.filter(e =>
-    (e.name||'').toLowerCase().includes(q) ||
-    (e.skill||'').toLowerCase().includes(q) ||
-    (e.type||'').toLowerCase().includes(q) ||
-    (e.syndrome||'').toLowerCase().includes(q) ||
-    (e.memo||'').toLowerCase().includes(q)
-  );
+  if (q) list = list.filter(e => ['name','skill','type','syndrome','memo','effect'].some(k =>
+    (plain(e[k]) + '\n' + reading(e[k])).toLowerCase().includes(q)));
   if (filterSyndrome.length) list = list.filter(e => filterSyndrome.includes(e.syndrome));
   if (filterTiming.length) list = list.filter(e => filterTiming.includes(e.timing));
   if (filterRestriction.length) list = list.filter(e => filterRestriction.includes(e.restriction));
@@ -958,10 +1017,10 @@ function getFiltered() {
   if (favOnly) list = list.filter(e => e.favorite);
 
   list.sort((a, b) => {
-    if (currentSort === 'name') return (a.name||'').localeCompare(b.name||'', 'ja');
-    if (currentSort === 'syndrome') return (a.syndrome||'').localeCompare(b.syndrome||'', 'ja');
-    if (currentSort === 'timing') return (a.timing||'').localeCompare(b.timing||'', 'ja');
-    if (currentSort === 'lv') return (parseInt(a.maxlv)||0) - (parseInt(b.maxlv)||0);
+    if (currentSort === 'name') return byReading(a, b);
+    if (currentSort === 'syndrome') return bySyndrome(a, b) || byRulebook(a, b);
+    if (currentSort === 'timing') return orderIndex(TIMING_ORDER, a.timing) - orderIndex(TIMING_ORDER, b.timing) || byRulebook(a, b);
+    if (currentSort === 'lv') return (parseInt(a.maxlv)||0) - (parseInt(b.maxlv)||0) || byReading(a, b);
     return 0;
   });
   return list;
@@ -1005,7 +1064,7 @@ function renderSidebar() {
       const selected = current.includes(k);
       btn.className = 'filter-btn' + (selected ? ' active' : '');
       btn.setAttribute('aria-pressed', String(selected));
-      btn.innerHTML = `${k} <span class="filter-count">${v}</span>`;
+      btn.innerHTML = `${esc(k)} <span class="filter-count">${v}</span>`;
       btn.onclick = () => { setter(selected ? current.filter(value => value !== k) : [...current, k]); render(); };
       el.appendChild(btn);
     });
@@ -1018,6 +1077,7 @@ function renderSidebar() {
 
 function renderCards(list) {
   const el = document.getElementById('effectList');
+  list = list.map(escapeEffect);
 
   if (!list.length) {
     el.innerHTML = `<div class="empty">
@@ -1057,6 +1117,7 @@ function renderCards(list) {
       card.addEventListener('click', () => openDetail(e.id));
       (printLayout ? page : el).appendChild(card);
     });
+    fitNames();
   } else if (viewMode === 'list') {
     el.innerHTML = '';
     const header = document.createElement('div');
@@ -1131,6 +1192,36 @@ function render() {
   el.className = printLayout ? 'print-pages' : viewMode === 'grid' ? 'card-grid' : viewMode === 'book' ? 'book-grid' : 'card-list';
   document.getElementById('bookSize').hidden = viewMode !== 'book';
   renderCards(list);
+  if (!printLayout) saveViewPrefs(); // 印刷中の一時的な表示は保存しない
+}
+
+// 長い技名は、一行に収まるまで縮める
+function fitNames() {
+  document.querySelectorAll('.book-name').forEach(name => {
+    name.style.setProperty('--name-fit', 1);
+    if (name.scrollWidth > name.clientWidth) {
+      name.style.setProperty('--name-fit', (name.clientWidth / name.scrollWidth * .98).toFixed(3));
+    }
+  });
+}
+
+// 印刷前に、枠からはみ出す効果文を少しずつ縮める（比率は印刷の1枠 95.7×138mm）
+function fitPrintCards() {
+  let overflow = 0;
+  document.querySelectorAll('.print-page .book-card').forEach(card => {
+    const box = card.querySelector('.bk');
+    card.style.width = '400px';
+    box.style.minHeight = '0';
+    box.style.height = '576px';
+    let fit = 1;
+    while (box.scrollHeight > box.clientHeight + 1 && fit > 0.55) {
+      fit -= 0.03;
+      card.style.setProperty('--fit', fit.toFixed(2));
+    }
+    if (box.scrollHeight > box.clientHeight + 1) overflow++;
+    card.style.width = box.style.height = box.style.minHeight = '';
+  });
+  return overflow;
 }
 
 // ルルブ風カードの幅（ブラウザに保存）
@@ -1140,7 +1231,6 @@ function setBookWidth(value) {
   input.value = value; // 範囲外の値は自動で丸められる
   document.getElementById('effectList').style.setProperty('--book-w', input.value + 'px');
   document.getElementById('bookWidthOut').textContent = input.value + 'px';
-  saveViewPrefs();
 }
 let savedBookW = null;
 try { savedBookW = localStorage.getItem(BOOK_W_KEY); } catch (e) {}
@@ -1162,7 +1252,7 @@ async function toggleFav(id) {
 
 // ===== ADD/EDIT MODAL =====
 const FIELDS = ['name','type','maxlv','timing','skill','difficulty','target','range','erosion','restriction','syndrome','book','page','memo','effect'];
-const SYNDROME_ORDER = ['エンジェルハイロウ','バロール','ブラックドッグ','ブラム＝ストーカー','キュマイラ','エグザイル','ハヌマーン','モルフェウス','ノイマン','オルクス','サラマンダー','ソラリス','ウロボロス','ミストルティン','グレイプニル','アザトース'];
+const SYNDROME_ORDER = ['エンジェルハィロゥ','バロール','ブラックドッグ','ブラム＝ストーカー','キュマイラ','エグザイル','ハヌマーン','モルフェウス','ノイマン','オルクス','サラマンダー','ソラリス','ウロボロス','ミストルティン','グレイプニル','アザトース'];
 const TIMING_ORDER = ['オート','マイナー','メジャー','メジャー／リア','リアクション','セットアップ','イニシアチブ','クリンナップ','常時','効果参照'];
 const VERSION_FIELDS = FIELDS.filter(field => field !== 'name');
 const VERSION_KEYS = ['base', 'EA', 'EAC'];
@@ -1170,10 +1260,14 @@ let editingVersion = 'base';
 let editDrafts = {};
 let configuredEditVersions = new Set();
 
+const fixSyndrome = v => String(v || '').replaceAll('エンジェルハイ' + 'ロウ', 'エンジェルハィロゥ');
+
 function getVariantData(effect, version) {
   const legacyBase = Object.fromEntries(VERSION_FIELDS.map(field => [field, effect[field] || '']));
   const base = { ...legacyBase, ...(effect.versions && effect.versions.base ? effect.versions.base : {}) };
-  return version === 'base' ? base : { ...base, ...(effect.versions && effect.versions[version] ? effect.versions[version] : {}) };
+  const data = version === 'base' ? base : { ...base, ...(effect.versions && effect.versions[version] ? effect.versions[version] : {}) };
+  data.syndrome = fixSyndrome(data.syndrome);
+  return data;
 }
 
 function readEditFields() {
@@ -1196,11 +1290,41 @@ function loadEditVersion(version) {
   document.querySelectorAll('#editVersionTabs .view-btn').forEach(button => {
     button.classList.toggle('active', button.dataset.version === version);
   });
+  renderCopyBar();
+}
+
+// 今開いている版の内容を、ほかの版へコピーする（名称は全版共通）
+const versionLabel = v => v === 'base' ? '基本' : v;
+function renderCopyBar() {
+  const bar = document.getElementById('copyVersionBar');
+  const others = VERSION_KEYS.filter(v => v !== editingVersion);
+  bar.textContent = 'この内容をコピー：';
+  const add = (label, targets) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn btn-ghost';
+    button.textContent = label;
+    button.onclick = () => copyToVersions(targets);
+    bar.appendChild(button);
+  };
+  others.forEach(v => add(`→ ${versionLabel(v)}`, [v]));
+  add('→ 両方', others);
+}
+function copyToVersions(targets) {
+  readEditFields();
+  const source = editDrafts[editingVersion];
+  const overwritten = targets.filter(v => configuredEditVersions.has(v)
+    && VERSION_FIELDS.some(k => editDrafts[v][k])
+    && VERSION_FIELDS.some(k => (editDrafts[v][k] || '') !== source[k]));
+  if (overwritten.length && !confirm(`${overwritten.map(versionLabel).join('・')}の内容を上書きします。よいですか？`)) return;
+  targets.forEach(v => { editDrafts[v] = { ...source }; configuredEditVersions.add(v); });
+  showToast(`${targets.map(versionLabel).join('・')}にコピーしました（「保存」で確定）`);
 }
 
 function setUpEditDrafts(effect, initialVersion = 'base') {
   const base = effect ? getVariantData(effect, 'base') : Object.fromEntries(VERSION_FIELDS.map(field => [field, '']));
-  editDrafts = { base: { ...base }, EA: { ...base }, EAC: { ...base } };
+  const load = v => effect ? getVariantData(effect, v) : { ...base };
+  editDrafts = { base: { ...base }, EA: load('EA'), EAC: load('EAC') };
   configuredEditVersions = new Set(effect && effect.versions ? Object.keys(effect.versions) : ['base']);
   configuredEditVersions.add(initialVersion);
   loadEditVersion(initialVersion);
@@ -1270,12 +1394,13 @@ function openDetail(id) {
   const e = { ...stored, ...getVariantData(stored, selectedVersion), id: stored.id, name: stored.name, favorite: stored.favorite };
   detailId = id;
 
-  document.getElementById('detailName').textContent = e.name || '—';
+  document.getElementById('detailName').innerHTML = rich(e.name || '—');
+  const h = escapeEffect(e);
   document.getElementById('detailTags').innerHTML = `
-    ${e.syndrome ? `<span class="tag syndrome">${e.syndrome}</span>` : ''}
-    ${e.timing ? `<span class="tag timing">${e.timing}</span>` : ''}
-    ${e.type ? `<span class="tag">${e.type}</span>` : ''}
-    ${e.restriction ? `<span class="tag">制限: ${e.restriction}</span>` : ''}
+    ${h.syndrome ? `<span class="tag syndrome">${h.syndrome}</span>` : ''}
+    ${h.timing ? `<span class="tag timing">${h.timing}</span>` : ''}
+    ${h.type ? `<span class="tag">${h.type}</span>` : ''}
+    ${h.restriction ? `<span class="tag">制限: ${h.restriction}</span>` : ''}
   `;
 
   const fieldDefs = [
@@ -1287,7 +1412,7 @@ function openDetail(id) {
   document.getElementById('detailGrid').innerHTML = fieldDefs.map(([label, key]) => `
     <div class="detail-field">
       <div class="detail-field-key">${label}</div>
-      <div class="detail-field-val">${key === 'reference' ? formatReference(e) : e[key] || '—'}</div>
+      <div class="detail-field-val">${key === 'reference' ? formatReference(h) : h[key] || '—'}</div>
     </div>
   `).join('');
 
@@ -1295,7 +1420,7 @@ function openDetail(id) {
   const memoText = document.getElementById('detailMemoText');
   if (e.memo) {
     memoSection.style.display = 'block';
-    memoText.textContent = e.memo;
+    memoText.innerHTML = rich(e.memo);
   } else {
     memoSection.style.display = 'none';
   }
@@ -1357,6 +1482,7 @@ document.querySelectorAll('#editVersionTabs .view-btn').forEach(button => {
   button.onclick = () => {
     readEditFields();
     editingVersion = button.dataset.version;
+    if (!configuredEditVersions.has(editingVersion)) editDrafts[editingVersion] = { ...editDrafts.base };
     configuredEditVersions.add(editingVersion);
     loadEditVersion(editingVersion);
   };
@@ -1399,7 +1525,12 @@ document.getElementById('exportBtn').onclick = () => {
   URL.revokeObjectURL(url);
   showToast(`${effects.length}件をJSON保存しました`);
 };
-document.getElementById('importBtn').onclick = () => document.getElementById('importFile').click();
+let appendMode = false;
+const pickImport = append => { appendMode = append; document.getElementById('importFile').click(); };
+document.getElementById('importBtn').onclick = () => pickImport(false);
+document.getElementById('appendBtn').onclick = () => pickImport(true);
+// id とお気に入り以外が完全に同じなら「同じエフェクト」とみなす
+const signature = ({ id, favorite, ...rest }) => JSON.stringify(Object.entries(rest).sort());
 document.getElementById('importFile').onchange = async function() {
   const file = this.files && this.files[0];
   this.value = '';
@@ -1410,7 +1541,7 @@ document.getElementById('importFile').onchange = async function() {
     if (!Array.isArray(incoming) || incoming.some(item => !item || typeof item !== 'object' || Array.isArray(item))) {
       throw new Error('エフェクト一覧が見つからないか、データ形式が正しくありません');
     }
-    if (!confirm(`${incoming.length}件のデータを読み込みます。現在のデータ${effects.length}件は置き換わります。続けますか？`)) return;
+    if (!appendMode && !confirm(`${incoming.length}件のデータを読み込みます。現在のデータ${effects.length}件は置き換わります。続けますか？`)) return;
     const usedIds = new Set();
     const normalized = incoming.map(item => {
       const effect = { ...item, favorite: Boolean(item.favorite) };
@@ -1423,12 +1554,26 @@ document.getElementById('importFile').onchange = async function() {
       }
       return effect;
     });
-    await replaceAll(normalized);
+    let added = normalized;
+    if (appendMode) {
+      const seen = new Set(effects.map(signature));
+      added = normalized.filter(effect => {
+        delete effect.id;
+        const key = signature(effect);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      for (const effect of added) await put(effect);
+    } else {
+      await replaceAll(normalized);
+    }
     effects = await getAll();
-    filterSyndrome = filterTiming = filterRestriction = [];
+    filterSyndrome = filterTiming = filterRestriction = filterBook = [];
     favOnly = false;
+    document.getElementById('favOnlyBtn').removeAttribute('style');
     render();
-    showToast(`${effects.length}件をJSONから読み込みました`);
+    showToast(appendMode ? `${added.length}件を追加しました（重複${normalized.length - added.length}件）` : `${effects.length}件をJSONから読み込みました`);
   } catch (error) {
     showToast(`読み込みエラー: ${error.message || 'JSONを読み込めません'}`);
   }
@@ -1438,6 +1583,8 @@ document.getElementById('printBtn').onclick = () => {
   printLayout = true;
   viewMode = 'book';
   render();
+  const overflow = fitPrintCards();
+  if (overflow) alert(`${overflow}枚は縮小しても効果文が入りきりません。`);
   window.addEventListener('afterprint', () => {
     printLayout = false;
     viewMode = previousView;
@@ -1459,6 +1606,11 @@ openDB().then(async () => {
   effects = await getAll();
   render();
 });
+</script>
+<script>
+// ヘッダーの高さに合わせてツールバーの固定位置を調整
+new ResizeObserver(() => document.documentElement.style.setProperty('--header-h', document.querySelector('header').offsetHeight + 'px'))
+  .observe(document.querySelector('header'));
 </script>
 </body>
 </html>
