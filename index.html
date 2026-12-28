@@ -131,6 +131,7 @@
     gap: 16px;
     align-items: start;
   }
+  .layout, .layout.filter-panel-closed { grid-template-columns: minmax(0, 1fr); }
 
   /* ===== SIDEBAR ===== */
   .sidebar {
@@ -142,6 +143,11 @@
     top: 72px;
     box-shadow: var(--shadow-sm);
   }
+  #filterPanel.sidebar { position: fixed; z-index: 120; top: 124px; left: 50%; transform: translateX(-50%); width: min(1100px, calc(100vw - 40px)); max-height: calc(100vh - 140px); overflow-y: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 20px; margin: 0; }
+  #filterPanel[hidden] { display: none !important; }
+  #filterPanel .filter-btn { display: inline-flex; width: auto; margin: 2px 4px 2px 0; }
+  #filterPanel .sidebar-section { min-width: 0; margin: 0; }
+  @media (max-width: 700px) { #filterPanel.sidebar { grid-template-columns: 1fr; } }
   .sidebar-section {
     margin-bottom: 20px;
   }
@@ -190,7 +196,7 @@
   }
 
   /* ===== MAIN ===== */
-  .main { min-width: 0; }
+  .main { min-width: 0; position: relative; }
 
   .toolbar {
     display: flex;
@@ -198,6 +204,11 @@
     gap: 8px;
     margin-bottom: 12px;
     flex-wrap: wrap;
+    position: sticky;
+    top: 56px;
+    z-index: 130;
+    background: var(--bg);
+    padding: 8px 0;
   }
   .result-count {
     font-size: 13px;
@@ -243,7 +254,7 @@
 
   /* ルルブ風：寸法はすべてカード幅に対する比率(cqw) */
   .book-grid { display: grid; grid-template-columns: repeat(auto-fill, var(--book-w, 330px)); gap: 28px 18px; overflow-x: auto; }
-  .book-size { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .book-size { display: flex; align-items: center; gap: 8px; font-size: 13px; white-space: nowrap; flex-wrap: nowrap; }
   .book-size[hidden] { display: none; }
   .book-card { display: grid; container-type: inline-size; background: #fff; color: #111; cursor: pointer; min-width: 0;
     font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "BIZ UDPGothic", "Yu Gothic", Meiryo, sans-serif; }
@@ -606,7 +617,7 @@
   </div>
 </header>
 
-<div class="layout">
+<div class="layout filter-panel-closed">
   <!-- SIDEBAR -->
   <aside class="sidebar" id="filterPanel" hidden>
     <div class="sidebar-section">
@@ -621,10 +632,7 @@
       <div class="sidebar-label">制限</div>
       <div id="restrictionFilters"></div>
     </div>
-    <div class="sidebar-section"><div class="sidebar-label">表示しない</div>
-      <div class="sidebar-label" style="margin-top:8px">ルルブ</div><div id="bookExclusions"></div>
-      <div class="sidebar-label" style="margin-top:8px">シンドローム</div><div id="syndromeExclusions"></div>
-    </div>
+    <div class="sidebar-section"><div class="sidebar-label">ルルブ</div><div id="bookFilters"></div></div>
   </aside>
 
   <!-- MAIN -->
@@ -880,12 +888,13 @@ function replaceAll(nextEffects) {
 
 // ===== STATE =====
 let effects = [];
-let viewMode = 'grid';
+let viewMode = 'book';
 let printLayout = false;
 let selectedVersion = 'base';
-let filterSyndrome = '';
-let filterTiming = '';
-let filterRestriction = '';
+let filterSyndrome = [];
+let filterTiming = [];
+let filterRestriction = [];
+let filterBook = [];
 let hiddenBooks = [];
 let hiddenSyndromes = [];
 let favOnly = false;
@@ -910,9 +919,9 @@ function restoreViewPrefs() {
     if (['grid', 'list', 'book'].includes(prefs.viewMode)) viewMode = prefs.viewMode;
     if (['base', 'EA', 'EAC'].includes(prefs.selectedVersion)) selectedVersion = prefs.selectedVersion;
     if (['name', 'syndrome', 'timing', 'lv'].includes(prefs.currentSort)) currentSort = prefs.currentSort;
-    filterSyndrome = typeof prefs.filterSyndrome === 'string' ? prefs.filterSyndrome : '';
-    filterTiming = typeof prefs.filterTiming === 'string' ? prefs.filterTiming : '';
-    filterRestriction = typeof prefs.filterRestriction === 'string' ? prefs.filterRestriction : '';
+    filterSyndrome = Array.isArray(prefs.filterSyndrome) ? prefs.filterSyndrome : (prefs.filterSyndrome ? [prefs.filterSyndrome] : []);
+    filterTiming = Array.isArray(prefs.filterTiming) ? prefs.filterTiming : (prefs.filterTiming ? [prefs.filterTiming] : []);
+    filterRestriction = Array.isArray(prefs.filterRestriction) ? prefs.filterRestriction : (prefs.filterRestriction ? [prefs.filterRestriction] : []);
     favOnly = Boolean(prefs.favOnly);
     hiddenBooks = Array.isArray(prefs.hiddenBooks) ? prefs.hiddenBooks : [];
     hiddenSyndromes = Array.isArray(prefs.hiddenSyndromes) ? prefs.hiddenSyndromes : [];
@@ -942,11 +951,10 @@ function getFiltered() {
     (e.syndrome||'').toLowerCase().includes(q) ||
     (e.memo||'').toLowerCase().includes(q)
   );
-  if (filterSyndrome) list = list.filter(e => e.syndrome === filterSyndrome);
-  if (filterTiming) list = list.filter(e => e.timing === filterTiming);
-  if (filterRestriction) list = list.filter(e => e.restriction === filterRestriction);
-  if (hiddenBooks.length) list = list.filter(e => !hiddenBooks.includes(e.book));
-  if (hiddenSyndromes.length) list = list.filter(e => !hiddenSyndromes.includes(e.syndrome));
+  if (filterSyndrome.length) list = list.filter(e => filterSyndrome.includes(e.syndrome));
+  if (filterTiming.length) list = list.filter(e => filterTiming.includes(e.timing));
+  if (filterRestriction.length) list = list.filter(e => filterRestriction.includes(e.restriction));
+  if (filterBook.length) list = list.filter(e => filterBook.includes(e.book));
   if (favOnly) list = list.filter(e => e.favorite);
 
   list.sort((a, b) => {
@@ -972,6 +980,7 @@ function renderSidebar() {
   const synMap = counts('syndrome');
   const timMap = counts('timing');
   const restrictionMap = counts('restriction');
+  const bookMap = counts('book');
 
   const allCount = effects.length;
 
@@ -979,9 +988,9 @@ function renderSidebar() {
     const el = document.getElementById(containerId);
     el.innerHTML = '';
     const allBtn = document.createElement('button');
-    allBtn.className = 'filter-btn' + (!current ? ' active' : '');
+    allBtn.className = 'filter-btn' + (!current.length ? ' active' : '');
     allBtn.innerHTML = `すべて <span class="filter-count">${allCount}</span>`;
-    allBtn.onclick = () => { setter(''); render(); };
+    allBtn.onclick = () => { setter([]); render(); };
     el.appendChild(allBtn);
     Object.entries(map).sort((a,b)=> {
       if (containerId === 'syndromeFilters' || containerId === 'timingFilters') {
@@ -993,31 +1002,18 @@ function renderSidebar() {
       return a[0].localeCompare(b[0], 'ja');
     }).forEach(([k,v]) => {
       const btn = document.createElement('button');
-      btn.className = 'filter-btn' + (current === k ? ' active' : '');
+      const selected = current.includes(k);
+      btn.className = 'filter-btn' + (selected ? ' active' : '');
+      btn.setAttribute('aria-pressed', String(selected));
       btn.innerHTML = `${k} <span class="filter-count">${v}</span>`;
-      btn.onclick = () => { setter(k); render(); };
+      btn.onclick = () => { setter(selected ? current.filter(value => value !== k) : [...current, k]); render(); };
       el.appendChild(btn);
     });
   }
   makeFilters('syndromeFilters', synMap, filterSyndrome, v => filterSyndrome = v);
   makeFilters('timingFilters', timMap, filterTiming, v => filterTiming = v);
   makeFilters('restrictionFilters', restrictionMap, filterRestriction, v => filterRestriction = v);
-  function makeExclusions(containerId, values, hidden, setter) {
-    const el = document.getElementById(containerId);
-    el.innerHTML = '';
-    [...new Set(values.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ja')).forEach(value => {
-      const label = document.createElement('label');
-      label.className = 'filter-btn';
-      label.innerHTML = `<input type="checkbox" ${hidden.includes(value) ? 'checked' : ''}> ${value}`;
-      label.querySelector('input').onchange = event => {
-        setter(event.target.checked ? [...hidden, value] : hidden.filter(item => item !== value));
-        render();
-      };
-      el.appendChild(label);
-    });
-  }
-  makeExclusions('bookExclusions', effects.map(e => getVariantData(e, selectedVersion).book), hiddenBooks, v => hiddenBooks = v);
-  makeExclusions('syndromeExclusions', effects.map(e => getVariantData(e, selectedVersion).syndrome), hiddenSyndromes, v => hiddenSyndromes = v);
+  makeFilters('bookFilters', bookMap, filterBook, v => filterBook = v);
 }
 
 function renderCards(list) {
@@ -1135,7 +1131,6 @@ function render() {
   el.className = printLayout ? 'print-pages' : viewMode === 'grid' ? 'card-grid' : viewMode === 'book' ? 'book-grid' : 'card-list';
   document.getElementById('bookSize').hidden = viewMode !== 'book';
   renderCards(list);
-  saveViewPrefs();
 }
 
 // ルルブ風カードの幅（ブラウザに保存）
@@ -1152,6 +1147,7 @@ try { savedBookW = localStorage.getItem(BOOK_W_KEY); } catch (e) {}
 setBookWidth(Number(savedBookW) || 330);
 document.getElementById('bookWidth').addEventListener('input', ev => {
   setBookWidth(ev.target.value);
+  saveViewPrefs();
   try { localStorage.setItem(BOOK_W_KEY, ev.target.value); } catch (e) {}
 });
 
@@ -1353,7 +1349,8 @@ document.getElementById('filterPanelBtn').onclick = () => {
   const panel = document.getElementById('filterPanel');
   const open = panel.hidden;
   panel.hidden = !open;
-  if (open) document.querySelector('.main').insertBefore(panel, document.querySelector('.toolbar').nextSibling);
+  if (open) document.querySelector('.main').insertBefore(panel, document.getElementById('effectList'));
+  document.querySelector('.layout').classList.toggle('filter-panel-closed', !open);
   document.getElementById('filterPanelBtn').setAttribute('aria-expanded', String(open));
 };
 document.querySelectorAll('#editVersionTabs .view-btn').forEach(button => {
@@ -1428,7 +1425,7 @@ document.getElementById('importFile').onchange = async function() {
     });
     await replaceAll(normalized);
     effects = await getAll();
-    filterSyndrome = filterTiming = filterRestriction = '';
+    filterSyndrome = filterTiming = filterRestriction = [];
     favOnly = false;
     render();
     showToast(`${effects.length}件をJSONから読み込みました`);
