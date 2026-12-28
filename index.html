@@ -608,7 +608,7 @@
 
 <div class="layout">
   <!-- SIDEBAR -->
-  <aside class="sidebar" id="filterPanel">
+  <aside class="sidebar" id="filterPanel" hidden>
     <div class="sidebar-section">
       <div class="sidebar-label">シンドローム</div>
       <div id="syndromeFilters"></div>
@@ -897,7 +897,7 @@ const VIEW_PREFS_KEY = 'dx3_effects_view_settings';
 function saveViewPrefs() {
   try {
     localStorage.setItem(VIEW_PREFS_KEY, JSON.stringify({
-      viewMode, selectedVersion, currentSort, filterSyndrome, filterTiming, filterRestriction, favOnly,
+      viewMode, selectedVersion, currentSort, filterSyndrome, filterTiming, filterRestriction, favOnly, hiddenBooks, hiddenSyndromes,
       search: document.getElementById('searchInput').value,
       bookWidth: Number(document.getElementById('bookWidth').value)
     }));
@@ -914,6 +914,8 @@ function restoreViewPrefs() {
     filterTiming = typeof prefs.filterTiming === 'string' ? prefs.filterTiming : '';
     filterRestriction = typeof prefs.filterRestriction === 'string' ? prefs.filterRestriction : '';
     favOnly = Boolean(prefs.favOnly);
+    hiddenBooks = Array.isArray(prefs.hiddenBooks) ? prefs.hiddenBooks : [];
+    hiddenSyndromes = Array.isArray(prefs.hiddenSyndromes) ? prefs.hiddenSyndromes : [];
     document.getElementById('searchInput').value = typeof prefs.search === 'string' ? prefs.search : '';
     if (Number.isFinite(Number(prefs.bookWidth))) setBookWidth(Number(prefs.bookWidth));
     document.getElementById('sortSelect').value = currentSort;
@@ -1014,7 +1016,7 @@ function renderSidebar() {
       el.appendChild(label);
     });
   }
-  makeExclusions('bookExclusions', effects.map(e => e.book), hiddenBooks, v => hiddenBooks = v);
+  makeExclusions('bookExclusions', effects.map(e => getVariantData(e, selectedVersion).book), hiddenBooks, v => hiddenBooks = v);
   makeExclusions('syndromeExclusions', effects.map(e => getVariantData(e, selectedVersion).syndrome), hiddenSyndromes, v => hiddenSyndromes = v);
 }
 
@@ -1348,10 +1350,10 @@ document.getElementById('searchInput').oninput = () => render();
 document.getElementById('sortSelect').onchange = e => { currentSort = e.target.value; render(); };
 document.getElementById('versionSelect').onchange = e => { selectedVersion = e.target.value; render(); };
 document.getElementById('filterPanelBtn').onclick = () => {
-  const layout = document.querySelector('.layout');
   const panel = document.getElementById('filterPanel');
   const open = panel.hidden;
   panel.hidden = !open;
+  if (open) document.querySelector('.main').insertBefore(panel, document.querySelector('.toolbar').nextSibling);
   document.getElementById('filterPanelBtn').setAttribute('aria-expanded', String(open));
 };
 document.querySelectorAll('#editVersionTabs .view-btn').forEach(button => {
